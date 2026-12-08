@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Joker Bear — Codex Desktop Pet v2 Preview</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --border: #2a2f3d;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #72f0b2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(114, 240, 178, 0.1);
+      border: 1px solid rgba(114, 240, 178, 0.3);
+      border-radius: 999px;
+      padding: 4px 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .stage {
+      position: relative;
+      height: 300px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: crosshair;
+      user-select: none;
+    }
+    .stage.dark { background: #13161f; }
+    .stage.light { background: #f4f6fa; }
+    .stage.checker {
+      background-color: #d8dee9;
+      background-image:
+        linear-gradient(45deg, #c3cbd8 25%, transparent 25%),
+        linear-gradient(-45deg, #c3cbd8 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #c3cbd8 75%),
+        linear-gradient(-45deg, transparent 75%, #c3cbd8 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+    .stage-hud {
+      position: absolute;
+      left: 12px;
+      top: 10px;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      color: #fff;
+      pointer-events: none;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    button {
+      background: #232836;
+      color: var(--text);
+      border: 1px solid #32394c;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    button:hover { border-color: #55607d; background: #2a3142; }
+    button.active {
+      background: rgba(114, 240, 178, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .row-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 14px 0 8px;
+    }
+    .sheet-box {
+      overflow: auto;
+      max-height: 620px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #13161f;
+      padding: 12px;
+    }
+    #sheetCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      image-rendering: auto;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Joker Bear (自嘲熊) · Codex Desktop Pet v2</h1>
+        <div style="font-size:13px; color:var(--muted); margin-top:4px;">
+          1536 × 2288 px · 8×11 Atlas · 73 Active Frames · 16-Direction Cursor Look
+        </div>
+      </div>
+      <div class="badge">v2 Compliant · ~/.codex/pets/joker-bear</div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div id="stage" class="stage dark">
+          <div id="hud" class="stage-hud">idle · frame 0/6</div>
+          <canvas id="petCanvas" width="192" height="208"></canvas>
+        </div>
+
+        <div class="row-title">Animation State</div>
+        <div id="stateButtons" class="controls"></div>
+
+        <div class="row-title">Background &amp; Scale</div>
+        <div class="controls">
+          <button data-bg="dark" class="active">Dark</button>
+          <button data-bg="light">Light</button>
+          <button data-bg="checker">Checker</button>
+          <button data-scale="0.5">96px (Dock)</button>
+          <button data-scale="1" class="active">192px (1×)</button>
+          <button data-scale="1.25">240px (1.25×)</button>
+        </div>
+        <div class="hint">
+          提示：点击 <b>Cursor Look (16°)</b> 并在上方画布内移动鼠标，可以实时测试 Codex v2 的 16 方向眼神追踪！
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="row-title" style="margin:0;">Full 8×11 Spritesheet Atlas (1536×2288)</div>
+          <button id="toggleGrid">Show Grid Overlay</button>
+        </div>
+        <div class="sheet-box">
+          <canvas id="sheetCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      CELL_W, CELL_H, COLS, ROWS, SHEET_W, SHEET_H, ROW_SPEC,
+      renderSpritesheet,
+    } from './src/joker-bear-renderer.js';
+
+    // Render full spritesheet once into offscreen master canvas
+    const master = document.createElement('canvas');
+    renderSpritesheet(master, { supersample: 2 });
+
+    // Expose helpers for headless export script
+    window.__JOKER_BEAR__ = {
+      master,
+      CELL_W, CELL_H, COLS, ROWS, SHEET_W, SHEET_H, ROW_SPEC,
+      getWebPDataURL: (quality = 1.0) => master.toDataURL('image/webp', quality),
+      getPNGDataURL: () => master.toDataURL('image/png'),
+      validatePixels: () => {
+        const ctx = master.getContext('2d', { willReadFrequently: true });
+        const img = ctx.getImageData(0, 0, SHEET_W, SHEET_H).data;
+        const report = {
+          width: master.width,
+          height: master.height,
+          activeCells: 0,
+          unusedCells: 0,
+          emptyActiveCells: [],
+          dirtyUnusedCells: [],
+          edgeBleedCells: [],
+        };
+
+        for (let r = 0; r < ROWS; r++) {
+          const activeCount = ROW_SPEC[r].frames;
+          for (let c = 0; c < COLS; c++) {
+            const x0 = c * CELL_W;
+            const y0 = r * CELL_H;
+            let nonZero = 0;
+            let edgePixels = 0;
+
+            for (let y = 0; y < CELL_H; y++) {
+              for (let x = 0; x < CELL_W; x++) {
+                const a = img[((y0 + y) * SHEET_W + (x0 + x)) * 4 + 3];
+                if (a > 0) {
+                  nonZero++;
+                  if (x === 0 || x === CELL_W - 1 || y === 0 || y === CELL_H - 1) {
+                    edgePixels++;
+                  }
+                }
+              }
+            }
+
+            if (c < activeCount) {
+              report.activeCells++;
+              if (nonZero === 0) report.emptyActiveCells.push({ r, c, state: ROW_SPEC[r].name });
+              if (edgePixels > 0) report.edgeBleedCells.push({ r, c, state: ROW_SPEC[r].name, edgePixels });
+            } else {
+              report.unusedCells++;
+              if (nonZero > 0) report.dirtyUnusedCells.push({ r, c, nonZero });
+            }
+          }
+        }
+        return report;
+      },
+      renderDebugContactSheet: (bgMode = 'checker', rowStart = 0, rowEnd = ROWS) => {
+        const marginLeft = 180;
+        const headerH = 44;
+        const rowCount = rowEnd - rowStart;
+        const c = document.createElement('canvas');
+        c.width = marginLeft + SHEET_W;
+        c.height = headerH + rowCount * CELL_H;
+        const ctx = c.getContext('2d');
+
+        // Background
+        if (bgMode === 'dark') {
+          ctx.fillStyle = '#181c26';
+          ctx.fillRect(0, 0, c.width, c.height);
+        } else {
+          ctx.fillStyle = '#eef2f7';
+          ctx.fillRect(0, 0, c.width, c.height);
+          // Subtle checkerboard inside atlas area
+          const sq = 16;
+          ctx.fillStyle = '#dde3ec';
+          for (let y = headerH; y < c.height; y += sq) {
+            for (let x = marginLeft; x < c.width; x += sq) {
+              if (((x - marginLeft) / sq + (y - headerH) / sq) % 2 === 0) {
+                ctx.fillRect(x, y, sq, sq);
+              }
+            }
+          }
+        }
+
+        // Column headers
+        ctx.fillStyle = bgMode === 'dark' ? '#eef1f6' : '#1b2230';
+        ctx.font = 'bold 16px -apple-system, sans-serif';
+        ctx.fillText('Joker Bear v2 Atlas', 14, 28);
+        for (let col = 0; col < COLS; col++) {
+          ctx.fillText(`Col ${col}`, marginLeft + col * CELL_W + 70, 28);
+        }
+
+        // Draw rows
+        for (let r = rowStart; r < rowEnd; r++) {
+          const y = headerH + (r - rowStart) * CELL_H;
+          const spec = ROW_SPEC[r];
+
+          // Row label
+          ctx.fillStyle = bgMode === 'dark' ? '#e6ebf5' : '#1b2230';
+          ctx.font = 'bold 15px -apple-system, sans-serif';
+          ctx.fillText(`R${r} ${spec.name}`, 12, y + 96);
+          ctx.fillStyle = bgMode === 'dark' ? '#95a1b8' : '#58647a';
+          ctx.font = '13px -apple-system, sans-serif';
+          ctx.fillText(`${spec.frames} frames`, 12, y + 118);
+
+          // Draw row strip from master
+          ctx.drawImage(master, 0, r * CELL_H, SHEET_W, CELL_H, marginLeft, y, SHEET_W, CELL_H);
+
+          // Baseline guide & cell boundaries
+          ctx.strokeStyle = 'rgba(230, 72, 72, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(marginLeft, y + 186);
+          ctx.lineTo(marginLeft + SHEET_W, y + 186);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(90, 130, 220, 0.35)';
+          for (let col = 0; col <= COLS; col++) {
+            ctx.beginPath();
+            ctx.moveTo(marginLeft + col * CELL_W, y);
+            ctx.lineTo(marginLeft + col * CELL_W, y + CELL_H);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.moveTo(marginLeft, y);
+          ctx.lineTo(marginLeft + SHEET_W, y);
+          ctx.stroke();
+        }
+
+        return c.toDataURL('image/png');
+      },
+    };
+
+    // Interactive preview UI
+    const sheetCanvas = document.getElementById('sheetCanvas');
+    const petCanvas = document.getElementById('petCanvas');
+    const petCtx = petCanvas.getContext('2d');
+    const stage = document.getElementById('stage');
+    const hud = document.getElementById('hud');
+    const stateButtons = document.getElementById('stateButtons');
+    const toggleGridBtn = document.getElementById('toggleGrid');
+
+    let showGrid = false;
+    function drawSheetView() {
+      sheetCanvas.width = SHEET_W;
+      sheetCanvas.height = SHEET_H;
+      const ctx = sheetCanvas.getContext('2d');
+      ctx.clearRect(0, 0, SHEET_W, SHEET_H);
+      ctx.drawImage(master, 0, 0);
+      if (showGrid) {
+        ctx.strokeStyle = 'rgba(114, 240, 178, 0.45)';
+        ctx.lineWidth = 2;
+        for (let c = 0; c <= COLS; c++) {
+          ctx.beginPath(); ctx.moveTo(c * CELL_W, 0); ctx.lineTo(c * CELL_W, SHEET_H); ctx.stroke();
+        }
+        for (let r = 0; r <= ROWS; r++) {
+          ctx.beginPath(); ctx.moveTo(0, r * CELL_H); ctx.lineTo(SHEET_W, r * CELL_H); ctx.stroke();
+        }
+      }
+    }
+    drawSheetView();
+
+    toggleGridBtn.addEventListener('click', () => {
+      showGrid = !showGrid;
+      toggleGridBtn.classList.toggle('active', showGrid);
+      drawSheetView();
+    });
+
+    // State buttons + Cursor Look mode
+    let mode = 'row'; // 'row' | 'cursor'
+    let activeRow = 0;
+    let frameIdx = 0;
+    let lastTime = 0;
+    let lookIdx = 0;
+
+    const states = [
+      ...ROW_SPEC.slice(0, 9).map((s) => ({ type: 'row', row: s.row, label: s.label })),
+      { type: 'cursor', label: 'Cursor Look (16°)' },
+    ];
+
+    states.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.textContent = item.label;
+      if (idx === 0) btn.classList.add('active');
+      btn.addEventListener('click', () => {
+        stateButtons.querySelectorAll('button').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = item.type;
+        if (item.type === 'row') {
+          activeRow = item.row;
+          frameIdx = 0;
+        }
+      });
+      stateButtons.appendChild(btn);
+    });
+
+    // Background & scale toggles
+    document.querySelectorAll('[data-bg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-bg]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        stage.className = `stage ${btn.dataset.bg}`;
+      });
+    });
+
+    document.querySelectorAll('[data-scale]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-scale]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const s = parseFloat(btn.dataset.scale);
+        petCanvas.style.width = `${CELL_W * s}px`;
+        petCanvas.style.height = `${CELL_H * s}px`;
+      });
+    });
+
+    stage.addEventListener('mousemove', (e) => {
+      const rect = stage.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const vx = e.clientX - cx;
+      const vy = e.clientY - cy;
+      // Angle clockwise from UP (12 o'clock = 0°)
+      let deg = (Math.atan2(vx, -vy) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      lookIdx = Math.round(deg / 22.5) % 16;
+    });
+
+    function tick(ts) {
+      if (mode === 'cursor') {
+        const r = lookIdx < 8 ? 9 : 10;
+        const c = lookIdx % 8;
+        petCtx.clearRect(0, 0, CELL_W, CELL_H);
+        petCtx.drawImage(master, c * CELL_W, r * CELL_H, CELL_W, CELL_H, 0, 0, CELL_W, CELL_H);
+        hud.textContent = `cursor-look · ${(lookIdx * 22.5).toFixed(1)}° (R${r} C${c})`;
+      } else {
+        const spec = ROW_SPEC[activeRow];
+        const interval = 1000 / spec.fps;
+        if (ts - lastTime >= interval) {
+          lastTime = ts;
+          frameIdx = (frameIdx + 1) % spec.frames;
+        }
+        petCtx.clearRect(0, 0, CELL_W, CELL_H);
+        petCtx.drawImage(master, frameIdx * CELL_W, activeRow * CELL_H, CELL_W, CELL_H, 0, 0, CELL_W, CELL_H);
+        hud.textContent = `Row ${activeRow}: ${spec.name} · frame ${frameIdx + 1}/${spec.frames}`;
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
