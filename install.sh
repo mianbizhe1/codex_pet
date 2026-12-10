@@ -15,6 +15,7 @@ set -euo pipefail
 REPO_RAW_BASE="https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/pets/joker-bear"
 DEFAULT_PET_ID="joker-bear"
 PET_ID="$DEFAULT_PET_ID"
+DISPLAY_NAME="Joker Bear (自嘲熊)"
 PETS_ROOT="${CODEX_PETS_DIR:-$HOME/.codex/pets}"
 UNINSTALL=0
 
@@ -41,6 +42,11 @@ while [[ $# -gt 0 ]]; do
     --id)
       [[ $# -ge 2 ]] || { echo "Error: --id requires a value" >&2; exit 1; }
       PET_ID="$2"
+      shift 2
+      ;;
+    --name)
+      [[ $# -ge 2 ]] || { echo "Error: --name requires a value" >&2; exit 1; }
+      DISPLAY_NAME="$2"
       shift 2
       ;;
     --dir)
@@ -123,12 +129,12 @@ else
   download_file "$REPO_RAW_BASE/pet.json" "$TARGET_DIR/pet.json"
 fi
 
-# Update pet.json if a custom --id was requested
-if [[ "$PET_ID" != "$DEFAULT_PET_ID" ]]; then
+# Update pet.json if a custom --id or --name was requested
+if [[ "$PET_ID" != "$DEFAULT_PET_ID" || "$DISPLAY_NAME" != "Joker Bear (自嘲熊)" ]]; then
   cat > "$TARGET_DIR/pet.json" <<EOF
 {
   "id": "$PET_ID",
-  "displayName": "Joker Bear (自嘲熊)",
+  "displayName": "$DISPLAY_NAME",
   "description": "Nagano Joke Bear (自嘲熊) with plush round head, sunglasses strut, crying puddle, and thumbs-up.",
   "spriteVersionNumber": 2,
   "spritesheetPath": "$SPRITE_FILENAME"
