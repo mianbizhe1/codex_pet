@@ -1,64 +1,99 @@
-﻿# One-click Windows PowerShell installer for Joker Bear (自嘲熊) — Codex Desktop Pet (v2)
+﻿# One-click Windows PowerShell multi-pet installer for Codex Desktop Pets (v2)
+# Available pets: joker-bear (自嘲熊), mimi-bee (小蜜蜂蜜蜜), all
 #
 # Usage:
+#   # Install Joker Bear (default):
 #   irm https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/install.ps1 | iex
 #
-# Custom ID (to bypass Codex Cloud Pet cache on upgrades):
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/install.ps1))) -PetId joker-bear-v2
+#   # Install 小蜜蜂蜜蜜 (Mimi Bee):
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/install.ps1))) -Pet mimi-bee
+#
+#   # Install BOTH pets:
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/install.ps1))) -Pet all
 
 param(
-  [string]$PetId = "joker-bear",
+  [ValidateSet("joker-bear", "mimi-bee", "all")]
+  [string]$Pet = "joker-bear",
+  [string]$PetId = "",
+  [string]$DisplayName = "",
   [string]$PetsRoot = (Join-Path $env:USERPROFILE ".codex\pets"),
   [switch]$Uninstall
 )
 
 $ErrorActionPreference = "Stop"
 
-if ($PetId -notmatch '^[a-z0-9][a-z0-9-]*$') {
-  throw "PetId must be lowercase alphanumeric with hyphens (got: '$PetId')"
-}
-
-$RepoRawBase = "https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/pets/joker-bear"
-$TargetDir = Join-Path $PetsRoot $PetId
-
-if ($Uninstall) {
-  if (Test-Path $TargetDir) {
-    Remove-Item -Recurse -Force $TargetDir
-    Write-Host "Removed Joker Bear pet from: $TargetDir"
-  } else {
-    Write-Host "Nothing to remove at: $TargetDir"
+$Catalog = @{
+  "joker-bear" = @{
+    displayName = "Joker Bear (自嘲熊)"
+    description = "Nagano Joke Bear (自嘲熊) with plush round head, sunglasses strut, crying puddle, and thumbs-up."
   }
-  exit 0
+  "mimi-bee" = @{
+    displayName = "小蜜蜂蜜蜜 (Mimi Bee)"
+    description = "Chubby crayon-style honey bee Mimi (小蜜蜂蜜蜜) with cloud collar, buzzing wings, burger munching, and glowing hearts."
+  }
 }
 
-Write-Host "==> Installing Joker Bear (自嘲熊) Codex Pet (v2)..."
-Write-Host "    Pet ID:     $PetId"
-Write-Host "    Target Dir: $TargetDir"
+$RepoRawRoot = "https://raw.githubusercontent.com/mianbizhe1/codex_pet/main/pets"
 
-New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
+function Install-OnePet([string]$PetKey) {
+  $Id = if ($PetId) { $PetId } else { $PetKey }
+  if ($Id -notmatch '^[a-z0-9][a-z0-9-]*$') {
+    throw "PetId must be lowercase alphanumeric with hyphens (got: '$Id')"
+  }
 
-$SpriteFile = if ($PetId -eq "joker-bear") { "spritesheet.webp" } else { "spritesheet-$PetId.webp" }
-$SpriteDest = Join-Path $TargetDir $SpriteFile
-$ManifestDest = Join-Path $TargetDir "pet.json"
+  $TargetDir = Join-Path $PetsRoot $Id
+  if ($Uninstall) {
+    if (Test-Path $TargetDir) {
+      Remove-Item -Recurse -Force $TargetDir
+      Write-Host "Removed pet from: $TargetDir"
+    } else {
+      Write-Host "Nothing to remove at: $TargetDir"
+    }
+    return
+  }
 
-Invoke-WebRequest -Uri "$RepoRawBase/spritesheet.webp" -OutFile $SpriteDest -UseBasicParsing
+  $Meta = $Catalog[$PetKey]
+  $Name = if ($DisplayName) { $DisplayName } else { $Meta.displayName }
+  $SpriteFile = if ($Id -eq $PetKey) { "spritesheet.webp" } else { "spritesheet-$Id.webp" }
 
-$ManifestObj = [ordered]@{
-  id                  = $PetId
-  displayName         = "Joker Bear (自嘲熊)"
-  description         = "Nagano Joke Bear (自嘲熊) with plush round head, sunglasses strut, crying puddle, and thumbs-up."
-  spriteVersionNumber = 2
-  spritesheetPath     = $SpriteFile
+  Write-Host "==> Installing $Name (Codex Pet v2)..."
+  Write-Host "    Pet ID:     $Id"
+  Write-Host "    Target Dir: $TargetDir"
+
+  New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
+
+  $SpriteDest = Join-Path $TargetDir $SpriteFile
+  $ManifestDest = Join-Path $TargetDir "pet.json"
+
+  Invoke-WebRequest -Uri "$RepoRawRoot/$PetKey/spritesheet.webp" -OutFile $SpriteDest -UseBasicParsing
+
+  $ManifestObj = [ordered]@{
+    id                  = $Id
+    displayName         = $Name
+    description         = $Meta.description
+    spriteVersionNumber = 2
+    spritesheetPath     = $SpriteFile
+  }
+  $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($ManifestDest, ($ManifestObj | ConvertTo-Json -Depth 4) + "`n", $Utf8NoBom)
+
+  Write-Host "Installed $Name successfully!" -ForegroundColor Green
+  Write-Host "  - $ManifestDest"
+  Write-Host "  - $SpriteDest"
 }
-$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-[System.IO.File]::WriteAllText($ManifestDest, ($ManifestObj | ConvertTo-Json -Depth 4) + "`n", $Utf8NoBom)
 
-Write-Host ""
-Write-Host "Installed Joker Bear successfully!" -ForegroundColor Green
-Write-Host "  - $ManifestDest"
-Write-Host "  - $SpriteDest"
-Write-Host ""
-Write-Host "Next steps in Codex Desktop:"
-Write-Host "  1. Open Codex -> Settings -> Pets (or type /pet)"
-Write-Host "  2. Click Refresh (or restart Codex)"
-Write-Host "  3. Select `"Joker Bear (自嘲熊)`""
+if ($Pet -eq "all") {
+  Install-OnePet "joker-bear"
+  Write-Host ""
+  Install-OnePet "mimi-bee"
+} else {
+  Install-OnePet $Pet
+}
+
+if (-not $Uninstall) {
+  Write-Host ""
+  Write-Host "Next steps in Codex Desktop:"
+  Write-Host "  1. Open Codex -> Settings -> Pets (or type /pet)"
+  Write-Host "  2. Click Refresh (or restart Codex)"
+  Write-Host "  3. Select your new pet!"
+}

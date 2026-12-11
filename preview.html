@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Joker Bear — Codex Desktop Pet v2 Preview</title>
+  <title>Codex Desktop Pets v2 — Preview Studio</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -11,7 +11,7 @@
       --border: #2a2f3d;
       --text: #eef1f6;
       --muted: #9aa3b2;
-      --accent: #72f0b2;
+      --accent: #ffd56a;
     }
     * { box-sizing: border-box; }
     body {
@@ -39,16 +39,9 @@
       font-size: 22px;
       letter-spacing: -0.02em;
     }
-    .badge {
+    .pet-tabs {
       display: inline-flex;
-      align-items: center;
       gap: 8px;
-      font-size: 12px;
-      color: var(--accent);
-      background: rgba(114, 240, 178, 0.1);
-      border: 1px solid rgba(114, 240, 178, 0.3);
-      border-radius: 999px;
-      padding: 4px 12px;
     }
     .grid {
       display: grid;
@@ -117,7 +110,7 @@
     }
     button:hover { border-color: #55607d; background: #2a3142; }
     button.active {
-      background: rgba(114, 240, 178, 0.16);
+      background: rgba(255, 213, 106, 0.16);
       border-color: var(--accent);
       color: var(--accent);
     }
@@ -140,7 +133,6 @@
       width: 100%;
       height: auto;
       display: block;
-      image-rendering: auto;
     }
     .hint {
       font-size: 12px;
@@ -153,18 +145,18 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>Joker Bear (自嘲熊) · Codex Desktop Pet v2</h1>
-        <div style="font-size:13px; color:var(--muted); margin-top:4px;">
-          1536 × 2288 px · 8×11 Atlas · 73 Active Frames · 16-Direction Cursor Look
+        <h1 id="pageTitle">Codex Desktop Pet v2 Studio</h1>
+        <div id="pageSub" style="font-size:13px; color:var(--muted); margin-top:4px;">
+          1536 × 2288 px · 8×11 Atlas · 73 Active Frames · 4× Crisp Supersampling
         </div>
       </div>
-      <div class="badge">v2 Compliant · ~/.codex/pets/joker-bear</div>
+      <div class="pet-tabs" id="petTabs"></div>
     </header>
 
     <div class="grid">
       <div class="card">
         <div id="stage" class="stage dark">
-          <div id="hud" class="stage-hud">idle · frame 0/6</div>
+          <div id="hud" class="stage-hud">Loading...</div>
           <canvas id="petCanvas" width="192" height="208"></canvas>
         </div>
 
@@ -181,7 +173,7 @@
           <button data-scale="1.25">240px (1.25×)</button>
         </div>
         <div class="hint">
-          提示：点击 <b>Cursor Look (16°)</b> 并在上方画布内移动鼠标，可以实时测试 Codex v2 的 16 方向眼神追踪！
+          提示：点击 <b>Cursor Look (16°)</b> 并在上方画布内移动鼠标，即可实时测试 Codex v2 的 16 方向眼神追踪！
         </div>
       </div>
 
@@ -198,17 +190,47 @@
   </div>
 
   <script type="module">
-    import {
-      CELL_W, CELL_H, COLS, ROWS, SHEET_W, SHEET_H, ROW_SPEC,
-      renderSpritesheet,
-    } from './src/joker-bear-renderer.js';
+    const PET_REGISTRY = {
+      'joker-bear': {
+        title: 'Joker Bear (自嘲熊)',
+        modulePath: './src/joker-bear-renderer.js',
+        baselineY: 193,
+      },
+      'mimi-bee': {
+        title: '小蜜蜂蜜蜜 (Mimi Bee)',
+        modulePath: './src/mimi-bee-renderer.js',
+        baselineY: 192,
+      },
+    };
 
-    // Render full spritesheet once into offscreen master canvas (4× crisp-ink supersampling)
+    const params = new URLSearchParams(window.location.search);
+    const petKey = PET_REGISTRY[params.get('pet')] ? params.get('pet') : 'mimi-bee';
+    const petMeta = PET_REGISTRY[petKey];
+
+    // Build pet switcher buttons
+    const petTabs = document.getElementById('petTabs');
+    for (const [k, info] of Object.entries(PET_REGISTRY)) {
+      const btn = document.createElement('button');
+      btn.textContent = info.title;
+      if (k === petKey) btn.classList.add('active');
+      btn.addEventListener('click', () => {
+        if (k !== petKey) window.location.search = `?pet=${k}`;
+      });
+      petTabs.appendChild(btn);
+    }
+
+    document.getElementById('pageTitle').textContent = `${petMeta.title} · Codex Desktop Pet v2`;
+
+    const mod = await import(petMeta.modulePath);
+    const { CELL_W, CELL_H, COLS, ROWS, SHEET_W, SHEET_H, ROW_SPEC, renderSpritesheet } = mod;
+
+    // Render full 4× supersampled crisp spritesheet once into offscreen master canvas
     const master = document.createElement('canvas');
     renderSpritesheet(master, { supersample: 4 });
 
-    // Expose helpers for headless export script
-    window.__JOKER_BEAR__ = {
+    // Expose standardized helpers for build.mjs
+    const api = {
+      petKey,
       master,
       CELL_W, CELL_H, COLS, ROWS, SHEET_W, SHEET_H, ROW_SPEC,
       getWebPDataURL: (quality = 1.0) => master.toDataURL('image/webp', quality),
@@ -217,6 +239,7 @@
         const ctx = master.getContext('2d', { willReadFrequently: true });
         const img = ctx.getImageData(0, 0, SHEET_W, SHEET_H).data;
         const report = {
+          pet: petKey,
           width: master.width,
           height: master.height,
           activeCells: 0,
@@ -259,7 +282,7 @@
         return report;
       },
       renderDebugContactSheet: (bgMode = 'checker', rowStart = 0, rowEnd = ROWS) => {
-        const marginLeft = 180;
+        const marginLeft = 188;
         const headerH = 44;
         const rowCount = rowEnd - rowStart;
         const c = document.createElement('canvas');
@@ -267,14 +290,12 @@
         c.height = headerH + rowCount * CELL_H;
         const ctx = c.getContext('2d');
 
-        // Background
         if (bgMode === 'dark') {
           ctx.fillStyle = '#181c26';
           ctx.fillRect(0, 0, c.width, c.height);
         } else {
           ctx.fillStyle = '#eef2f7';
           ctx.fillRect(0, 0, c.width, c.height);
-          // Subtle checkerboard inside atlas area
           const sq = 16;
           ctx.fillStyle = '#dde3ec';
           for (let y = headerH; y < c.height; y += sq) {
@@ -286,20 +307,17 @@
           }
         }
 
-        // Column headers
         ctx.fillStyle = bgMode === 'dark' ? '#eef1f6' : '#1b2230';
-        ctx.font = 'bold 16px -apple-system, sans-serif';
-        ctx.fillText('Joker Bear v2 Atlas', 14, 28);
+        ctx.font = 'bold 15px -apple-system, sans-serif';
+        ctx.fillText(`${petMeta.title} v2`, 12, 28);
         for (let col = 0; col < COLS; col++) {
           ctx.fillText(`Col ${col}`, marginLeft + col * CELL_W + 70, 28);
         }
 
-        // Draw rows
         for (let r = rowStart; r < rowEnd; r++) {
           const y = headerH + (r - rowStart) * CELL_H;
           const spec = ROW_SPEC[r];
 
-          // Row label
           ctx.fillStyle = bgMode === 'dark' ? '#e6ebf5' : '#1b2230';
           ctx.font = 'bold 15px -apple-system, sans-serif';
           ctx.fillText(`R${r} ${spec.name}`, 12, y + 96);
@@ -307,15 +325,14 @@
           ctx.font = '13px -apple-system, sans-serif';
           ctx.fillText(`${spec.frames} frames`, 12, y + 118);
 
-          // Draw row strip from master
           ctx.drawImage(master, 0, r * CELL_H, SHEET_W, CELL_H, marginLeft, y, SHEET_W, CELL_H);
 
-          // Baseline guide & cell boundaries
+          // Baseline guide
           ctx.strokeStyle = 'rgba(230, 72, 72, 0.45)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(marginLeft, y + 193);
-          ctx.lineTo(marginLeft + SHEET_W, y + 193);
+          ctx.moveTo(marginLeft, y + petMeta.baselineY);
+          ctx.lineTo(marginLeft + SHEET_W, y + petMeta.baselineY);
           ctx.stroke();
 
           ctx.strokeStyle = 'rgba(90, 130, 220, 0.35)';
@@ -334,6 +351,8 @@
         return c.toDataURL('image/png');
       },
     };
+    window.__CODEX_PET__ = api;
+    window.__JOKER_BEAR__ = api; // backward alias
 
     // Interactive preview UI
     const sheetCanvas = document.getElementById('sheetCanvas');
@@ -352,7 +371,7 @@
       ctx.clearRect(0, 0, SHEET_W, SHEET_H);
       ctx.drawImage(master, 0, 0);
       if (showGrid) {
-        ctx.strokeStyle = 'rgba(114, 240, 178, 0.45)';
+        ctx.strokeStyle = 'rgba(255, 213, 106, 0.50)';
         ctx.lineWidth = 2;
         for (let c = 0; c <= COLS; c++) {
           ctx.beginPath(); ctx.moveTo(c * CELL_W, 0); ctx.lineTo(c * CELL_W, SHEET_H); ctx.stroke();
@@ -370,8 +389,7 @@
       drawSheetView();
     });
 
-    // State buttons + Cursor Look mode
-    let mode = 'row'; // 'row' | 'cursor'
+    let mode = 'row';
     let activeRow = 0;
     let frameIdx = 0;
     let lastTime = 0;
@@ -398,7 +416,6 @@
       stateButtons.appendChild(btn);
     });
 
-    // Background & scale toggles
     document.querySelectorAll('[data-bg]').forEach((btn) => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('[data-bg]').forEach((b) => b.classList.remove('active'));
@@ -423,7 +440,6 @@
       const cy = rect.top + rect.height / 2;
       const vx = e.clientX - cx;
       const vy = e.clientY - cy;
-      // Angle clockwise from UP (12 o'clock = 0°)
       let deg = (Math.atan2(vx, -vy) * 180) / Math.PI;
       if (deg < 0) deg += 360;
       lookIdx = Math.round(deg / 22.5) % 16;
